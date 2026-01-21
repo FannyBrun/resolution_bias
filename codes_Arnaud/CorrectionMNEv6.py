@@ -29,7 +29,7 @@ Figures 1.1 ; 1.2 ; 1.3 ; ... in the Rapport_de_stage.pdf
 # # -- IMPORTS -- #
 # =============================================================================
 import matplotlib.pyplot as plt
-import tpi_smooth as ext
+# import tpi_smooth as ext
 import xdem
 import numpy as np
 import pandas as pd
@@ -105,7 +105,8 @@ def correction_terrain_attribute_interv(dem_high,
                                         print_statistics  = True, 
                                         display_2dbinning = True,
                                         display_dhanalyse = True,
-                                        display_dhmap     = True):
+                                        display_dhmap     = True,
+                                        fig_dir = None):
     """
     This function calculates the terrain attribute specified by `terrain_attribute_method` for both a reference DEM 
     and a lower-resolution DEM. It analyzes the relationship between this attribute and the 
@@ -356,7 +357,10 @@ def correction_terrain_attribute_interv(dem_high,
             ax.set_title(f"{title} (with res_low={round(res_low, 1)}, res_high={res_high} and method = {terrain_attribute_method} - {resampling_method} - {strategy})", 
                   fontweight='bold', fontsize=14, pad=10)
         plt.tight_layout()
-        plt.show()
+        if fig_dir is not None:
+            plt.savefig(f"{fig_dir}/fig2.png", dpi=400)
+        else:
+            plt.show()
         
         
     if display_dhanalyse :
@@ -564,8 +568,11 @@ def correction_terrain_attribute_interv(dem_high,
             fig1.suptitle(f"{title} (with res_er={round(res_low,3)}, res_ref={dem_high.res[0]} and method = {terrain_attribute_method} - {resampling_method} - {strategy})",fontweight='bold') 
         plt.tight_layout()
         fig1.subplots_adjust(top=0.85, wspace=0.4)
-        plt.show()
-        
+        if fig_dir is not None:
+            plt.savefig(f"{fig_dir}/fig3.png", dpi=400)
+        else:
+            plt.show()
+
     if display_dhmap :
 # =============================================================================
 #       Correction FIGURE
@@ -612,7 +619,11 @@ def correction_terrain_attribute_interv(dem_high,
         if title is not None:
             fig2.suptitle(f"{title} (with res_er={round(res_low,1)}, res_ref={dem_high.res[0]} and methods = {terrain_attribute_method} - {resampling_method} - {strategy})",fontweight='bold')
         plt.tight_layout()
-        plt.show()
+        if fig_dir is not None:
+            plt.savefig(f"{fig_dir}/fig4.png", dpi=400)
+        else:
+            plt.show()
+
     # ---------- #
 
     return dem_corr, terrain_attribute_df, params, df_nmad

@@ -16,6 +16,7 @@ a 2D section of the DEM
 # =============================================================================
 # # -- IMPORTS -- #
 # =============================================================================
+import os
 import numpy as np
 import pandas as pd
 import matplotlib.pyplot as plt
@@ -31,6 +32,12 @@ import CorrectionMNEv6 as cr_dem
 import matplotlib.colors as mcolors
 
 import matplotlib.ticker as ticker
+
+import matplotlib as mpl
+mpl.use('Agg')
+fig_dir = "/home/atom/ongoing/collabs/resolution_bias_Brun/from_surf_halfpixel"
+os.makedirs(fig_dir, exist_ok=True)
+SAVEFIG = True
 
 # Creation of the truncated 'afmhot' colormap
 original_cmap = plt.cm.afmhot_r
@@ -88,7 +95,7 @@ def polynome_2d_deg4(x,y,a,b,c):
 def corripio_2004(x,y,a,b,c):
     return(np.cos(x)*np.cos(y)-a*np.sin(b*x)*np.sin(b*y))+c
 
-def generate_synthetic_dem(a,b,c,fig,display=True,res=1,mask_rate=0,ampli_bruit=None):
+def generate_synthetic_dem(a,b,c,fig,display=True,res=1,mask_rate=0,ampli_bruit=None, shift_half_pixel=False):
     """
     Generate a synthetic Digital Elevation Model (DEM) based on three coefficients.
     The dem covers an area of 1km² and is projected in UTM over an area near Grenoble.
@@ -122,8 +129,12 @@ def generate_synthetic_dem(a,b,c,fig,display=True,res=1,mask_rate=0,ampli_bruit=
     """
     
     # Generate points in the xy plane
-    y = np.linspace(-200, 200, int(1000//res))    
-    x = np.linspace(-200, 200, int(1000//res))
+    y = np.linspace(-200, 200, int(1000//res) + 1)
+    x = np.linspace(-200, 200, int(1000//res) + 1)
+
+    actual_res = x[1] - x[0]
+    if shift_half_pixel:
+        x = x + 2*actual_res/5
     x, y = np.meshgrid(x, y)
     
     # Generate surface based on the specified figure type
@@ -174,8 +185,8 @@ def generate_synthetic_dem(a,b,c,fig,display=True,res=1,mask_rate=0,ampli_bruit=
 
         # 2D vector slope display
         step = int(100/(res))
-        xv = np.linspace(700000, 701000, int(1000//res))[::step]
-        yv = np.linspace(5700000, 5699000, int(1000//res))[::step]
+        xv = np.linspace(700000, 701000, int(1000//res) + 1)[::step]
+        yv = np.linspace(5700000, 5699000, int(1000//res) + 1)[::step]
         
         X, Y = np.meshgrid(xv, yv)
         
@@ -216,7 +227,11 @@ def generate_synthetic_dem(a,b,c,fig,display=True,res=1,mask_rate=0,ampli_bruit=
         curvature.plot(ax=ax5,cbar_title='curvature (100/m)',cmap='RdYlGn',vmin=-curv_cmap,vmax=curv_cmap)
         
         plt.tight_layout() # Adjust spacing between subplots
-        plt.show()
+
+        if SAVEFIG:
+            plt.savefig(os.path.join(fig_dir, "fig1.png"), dpi=400)
+        else:
+            plt.show()
 
     return DEM
 
@@ -510,7 +525,12 @@ def coef_corr(df_dh,display=True,xlabel='Methode 2', ylabel='Methode 1', methode
         plt.title(f"mean(abs(dh)) for each combination of {xlabel}/{ylabel}\n with {methode_fix}",fontweight='bold')
         
         plt.tight_layout()
-        plt.show()
+
+        if SAVEFIG:
+            plt.savefig(os.path.join(fig_dir, "fig2.png"), dpi=400)
+        else:
+            plt.show()
+
     return df_coef
 
 
@@ -619,8 +639,12 @@ def graph_compare_resampling(df_dh, color=False, transpose=False, title=''):
     
     # fig.suptitle(title,fontweight='bold')
     plt.tight_layout()
-    plt.show()
-    
+
+    if SAVEFIG:
+        plt.savefig(os.path.join(fig_dir, "fig3.png"), dpi=400)
+    else:
+        plt.show()
+
         
     
 
@@ -641,34 +665,35 @@ fig_dem='wave_1d'
 
 fact_res = 5
 res = 1
-resamp_low_res = 'average'
+resamp_low_res = 'bilinear'
 
 dem_high = generate_synthetic_dem(surface_coefs[0],surface_coefs[1],surface_coefs[2],
                              fig_dem, display=True,ampli_bruit=None,res=res)    
 # dem_high.save('../results/synth_DEMs/DEM_high.tif')
 
-# dem_low = generate_synthetic_dem(surface_coefs[0],surface_coefs[1],surface_coefs[2],
-#                              fig_dem, display=True,ampli_bruit=None,res=res*fact_res)
+dem_low_resamp1 = generate_synthetic_dem(surface_coefs[0],surface_coefs[1],surface_coefs[2],
+                             fig_dem, display=True,ampli_bruit=None,res=res*fact_res, shift_half_pixel=True)
 # dem_low.save('../results/synth_DEMs/DEM_low.tif')
 
 # dem_low_resamp  = dem_high.reproject(ref = dem_low, resampling='average')
 
-dem_low_resamp  = dem_high.reproject(res = res*fact_res, resampling=resamp_low_res)
+dem_low_resamp2  = dem_high.reproject(res = res*fact_res, resampling=resamp_low_res)
 # dem_low_resamp.save('../results/synth_DEMs/DEM_low_resamp.tif')
 
     
 #%% Correction of the DEM difference
     
 dem_low_corr, terrain_attribute_df, params,df_nmad = cr_dem.correction_terrain_attribute_interv(dem_high, 
-                                dem_low_resamp, 
-                                resampling_method='cubic', 
+                                dem_low_resamp1,
+                                resampling_method='bilinear',
                                 display_2dbinning=False,
                                 display_dhanalyse = True,
                                 display_dhmap     = True,
                                 terrain_attribute_method ='topographic_position_index',
                                 tpi_size  = int(2*fact_res)+1,
-                                strategy = 'downscaling',
-                                print_statistics = False)
+                                strategy = 'upscaling',
+                                print_statistics = False,
+                                fig_dir=fig_dir)
    
 # #%% Evaluate different resampling methods
 # strategies = ['downscaling', 'upscaling']
